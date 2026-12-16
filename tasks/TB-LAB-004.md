@@ -1,3 +1,20 @@
+---
+{
+  "task_id": "TB-LAB-004",
+  "allowed_paths": ["src/task_board/loop.py", "tests/test_loop.py", "evidence/"],
+  "tac": [
+    {"id": "TAC-01", "kind": "auto"},
+    {"id": "TAC-02", "kind": "auto"},
+    {"id": "TAC-03", "kind": "auto"},
+    {"id": "TAC-04", "kind": "auto"},
+    {"id": "TAC-05", "kind": "auto"},
+    {"id": "TAC-06", "kind": "auto"},
+    {"id": "TAC-07", "kind": "auto"},
+    {"id": "TAC-08", "kind": "auto"},
+    {"id": "TAC-09", "kind": "auto"}
+  ]
+}
+---
 # Task TB-LAB-004｜讓 bounded loop 綁定任務，換任務自動重新開始
 
 ## Goal
