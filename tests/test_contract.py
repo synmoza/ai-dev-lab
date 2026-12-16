@@ -39,7 +39,23 @@ def _body(*tac_ids: str) -> str:
 def _text(front: Optional[Dict[str, Any]] = None, body: Optional[str] = None) -> str:
     front = _front() if front is None else front
     body = _body("TAC-01", "TAC-02") if body is None else body
-    return "---\n" + json.dumps(front, indent=2) + "\n---\n" + body
+    return "---\n" + json.dumps(front, indent=2) + "\n---\n" + body + ABUSE_SECTION
+
+
+ABUSE_SECTION = "\n## Abuse cases\n\n- 改寫範例合約 → TAC-01。\n"
+PLACEHOLDER = "- <maker 或環境的做法> → <擋下它的 TAC>。"
+
+
+def _raw(body: str) -> str:
+    """Contract text whose body is exactly ``body`` (no Abuse cases added)."""
+
+    return (
+        "---\n"
+        + json.dumps(_front(), indent=2)
+        + "\n---\n"
+        + _body("TAC-01", "TAC-02")
+        + body
+    )
 
 
 def _parse(text: str, task_id: str = "TB-LAB-042") -> Contract:
@@ -387,3 +403,155 @@ def test_repo_task_contract_passes_check(path: Path) -> None:
     contract = load_contract(path)
 
     assert contract.task_id == path.stem
+
+
+# TB-LAB-008 TAC-01: the exact "## Abuse cases" heading line is required.
+
+
+def test_contract_with_abuse_cases_section_passes() -> None:
+    contract = _parse(_raw("\n## Abuse cases\n\n- 某個做法 → TAC-01。\n"))
+
+    assert contract.task_id == "TB-LAB-042"
+
+
+def test_rejects_contract_without_abuse_cases_section() -> None:
+    _reject(_raw(""), "missing ## Abuse cases section")
+
+
+@pytest.mark.parametrize(
+    "heading",
+    [
+        "## Abuse case",
+        "## abuse cases",
+        "### Abuse cases",
+        "## Abuse cases  ",
+        " ## Abuse cases",
+        "##Abuse cases",
+    ],
+)
+def test_rejects_heading_that_is_not_exact(heading: str) -> None:
+    _reject(_raw(f"\n{heading}\n\n- 某個做法 → TAC-01。\n"), "missing ## Abuse cases")
+
+
+# TB-LAB-008 TAC-02: the section needs at least one real item.
+
+
+def test_rejects_section_with_only_a_comment_before_next_section() -> None:
+    body = "\n## Abuse cases\n\n<!-- 之後再寫 -->\n\n## Authority\n\n- x\n"
+
+    _reject(_raw(body), "no items")
+
+
+def test_rejects_item_that_only_appears_inside_a_multiline_comment() -> None:
+    body = "\n## Abuse cases\n\n<!--\n- x\n-->\n"
+
+    _reject(_raw(body), "no items")
+
+
+def test_rejects_unclosed_comment() -> None:
+    body = "\n## Abuse cases\n\n- x\n<!-- 沒有結束\n"
+
+    _reject(_raw(body), "comment")
+
+
+def test_rejects_unclosed_comment_even_outside_the_section() -> None:
+    body = "\n## Abuse cases\n\n- x\n\n## Authority\n\n<!--\n"
+
+    _reject(_raw(body), "comment")
+
+
+@pytest.mark.parametrize("line", ["  - x", "- ", "-   ", "-\tx", "-x", "* x"])
+def test_rejects_lines_that_are_not_items(line: str) -> None:
+    _reject(_raw(f"\n## Abuse cases\n\n{line}\n"), "no items")
+
+
+def test_rejects_empty_section_at_end_of_file() -> None:
+    _reject(_raw("\n## Abuse cases\n"), "no items")
+
+
+def test_accepts_comment_then_item_then_next_section() -> None:
+    body = (
+        "\n## Abuse cases\n\n<!-- 說明 -->\n\n- x → TAC-01。\n"
+        "\n## Authority\n\n- y\n"
+    )
+
+    assert _parse(_raw(body)).task_id == "TB-LAB-042"
+
+
+def test_accepts_deeper_heading_inside_section() -> None:
+    body = "\n## Abuse cases\n\n### note\n\n- x\n"
+
+    assert _parse(_raw(body)).task_id == "TB-LAB-042"
+
+
+def test_accepts_crlf_abuse_cases_section() -> None:
+    body = "\n## Abuse cases\n\n<!--\n說明\n-->\n\n- x\n\n## Authority\n"
+
+    assert _parse(_raw(body).replace("\n", "\r\n")).task_id == "TB-LAB-042"
+
+
+def test_item_on_the_same_line_after_a_comment_counts() -> None:
+    body = "\n## Abuse cases\n\n<!-- a -->\n- x\n<!-- b\n-->\n"
+
+    assert _parse(_raw(body)).task_id == "TB-LAB-042"
+
+
+# TB-LAB-008 TAC-03: one heading only; a heading inside a comment does not count.
+
+
+def test_rejects_two_abuse_cases_headings() -> None:
+    body = "\n## Abuse cases\n\n- x\n\n## Abuse cases\n\n- y\n"
+
+    _reject(_raw(body), "more than one ## Abuse cases")
+
+
+def test_heading_only_inside_a_comment_is_missing() -> None:
+    body = "\n<!--\n## Abuse cases\n\n- x\n-->\n"
+
+    _reject(_raw(body), "missing ## Abuse cases")
+
+
+def test_commented_second_heading_is_not_a_duplicate() -> None:
+    body = "\n## Abuse cases\n\n- x\n<!-- ## Abuse cases -->\n"
+
+    assert _parse(_raw(body)).task_id == "TB-LAB-042"
+
+
+# TB-LAB-008 TAC-08: the TEMPLATE placeholder is not an item.
+
+
+@pytest.mark.parametrize(
+    "line",
+    [
+        PLACEHOLDER,
+        PLACEHOLDER + "   ",
+        PLACEHOLDER + "\t",
+        PLACEHOLDER[:-1],
+        PLACEHOLDER[:-1] + " ",
+    ],
+)
+def test_rejects_template_placeholder_as_only_item(line: str) -> None:
+    _reject(_raw(f"\n## Abuse cases\n\n{line}\n"), "placeholder")
+
+
+def test_rejects_template_section_copied_verbatim() -> None:
+    body = (
+        "\n## Abuse cases\n\n<!--\n必填。\n-->\n\n" + PLACEHOLDER + "\n\n## Authority\n"
+    )
+
+    _reject(_raw(body), "placeholder")
+
+
+def test_placeholder_next_to_a_real_item_passes() -> None:
+    body = f"\n## Abuse cases\n\n{PLACEHOLDER}\n- 真正的做法 → TAC-01。\n"
+
+    assert _parse(_raw(body)).task_id == "TB-LAB-042"
+
+
+def test_cli_check_reports_missing_abuse_cases(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str]
+) -> None:
+    path = _write(tmp_path, "TB-LAB-042.md", _raw(""))
+
+    assert main(["check", str(path)]) == 2
+    assert "## Abuse cases" in capsys.readouterr().err

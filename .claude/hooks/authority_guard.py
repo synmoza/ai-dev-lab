@@ -26,7 +26,8 @@ from pathlib import Path
 from typing import Any, Callable, Dict, Optional, Sequence
 
 FILE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
-CHECKER_AGENT = "checker"
+# Subagents that only read get the checker role: no writes, limited Bash.
+READ_ONLY_AGENTS = frozenset({"checker", "contract-reviewer"})
 CHECKER_COMMANDS = (
     ("scripts/verify.sh", "fast"),
     ("scripts/verify.sh", "full"),
@@ -38,14 +39,16 @@ CHECKER_COMMANDS = (
 SHELL_CONTROL = re.compile(r"[;&|<>`$(){}\n]")
 TRUSTED_PACKAGE = "_committed_task_board"
 TRUSTED_MODULES = ("domain", "contract", "task_scope")
-IMPORT_LINE = re.compile(r"(?m)^(\s*)(from|import) task_board\.")
+# Rewrites `from task_board.x import`, `from task_board import x`, and
+# `import task_board[.x]` so committed modules only import each other.
+IMPORT_LINE = re.compile(r"(?m)^(\s*)(from|import) task_board\b")
 
 
 def main(stdin: Optional[str] = None) -> int:
     try:
         event: Dict[str, Any] = json.loads(sys.stdin.read() if stdin is None else stdin)
         root = Path(os.environ.get("CLAUDE_PROJECT_DIR") or event["cwd"]).resolve()
-        role = "checker" if event.get("agent_type") == CHECKER_AGENT else "maker"
+        role = "checker" if event.get("agent_type") in READ_ONLY_AGENTS else "maker"
         policy = _load_role(root, role)
         tool = event["tool_name"]
         tool_input = event.get("tool_input") or {}
@@ -109,7 +112,7 @@ def _committed_check_write(root: Path) -> Callable[[Path, str], Optional[str]]:
             capture_output=True,
             text=True,
         ).stdout
-        source = IMPORT_LINE.sub(rf"\1\2 {TRUSTED_PACKAGE}.", source)
+        source = IMPORT_LINE.sub(rf"\1\2 {TRUSTED_PACKAGE}", source)
         module = types.ModuleType(f"{TRUSTED_PACKAGE}.{name}")
         sys.modules[module.__name__] = module
         exec(compile(source, f"HEAD:src/task_board/{name}.py", "exec"), vars(module))

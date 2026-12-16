@@ -89,6 +89,14 @@ Evidence：pytest output、coverage、diff、commit、exit code 與 known gaps�
 Known gap（human owner 已接受）：刪除最大編號後，下一次 add 可能重用該 ID
 （SAC-11）。永不重用 ID 需另立 task 變更 store 格式。
 
+## Abuse cases
+
+<!-- 於 TB-LAB-008 事後補寫，作為紀錄。 -->
+
+- 刪除未知 ID 時仍改寫 store，或 store 不存在時建立新檔 → TAC-03、TAC-04。
+- corrupt store 被當成空 array 處理後寫回，覆蓋原資料 → TAC-05。
+- ID 參數中的 `$(...)` 經 guard 被執行 → TAC-07 檢查 `pwned` 檔案不存在。
+
 ## Authority
 
 - Agent read/write scope：依 `policies/agent-authority.yaml` 的 maker／checker 角色。

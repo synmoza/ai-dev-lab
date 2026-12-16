@@ -26,7 +26,10 @@ def _contract_text(task_id: str, paths: Optional[List[str]] = None) -> str:
         "allowed_paths": PATHS if paths is None else paths,
         "tac": [{"id": "TAC-01", "kind": "auto"}],
     }
-    body = f"# Task {task_id}\n\n- TAC-01：something verifiable.\n"
+    body = (
+        f"# Task {task_id}\n\n- TAC-01：something verifiable.\n"
+        "\n## Abuse cases\n\n- 放寬範圍 → TAC-01。\n"
+    )
     return "---\n" + json.dumps(front, indent=2) + "\n---\n" + body
 
 
@@ -348,6 +351,20 @@ def test_check_write_rejects_when_contract_is_unreadable(tmp_path: Path) -> None
 
     assert reason is not None
     assert "front matter" in reason
+
+
+def test_check_write_rejects_when_ready_contract_lacks_abuse_cases(
+    tmp_path: Path,
+) -> None:
+    # TB-LAB-008 TAC-10: a contract without the section fails closed.
+    text = _contract_text("TB-LAB-002").split("\n## Abuse cases")[0] + "\n"
+    assert "Abuse cases" not in text
+    root = _repo(tmp_path, contracts={"TB-LAB-002": text})
+
+    reason = check_write(root, "tests/test_x.py")
+
+    assert reason is not None
+    assert "## Abuse cases" in reason
 
 
 def test_check_write_rejects_when_root_has_no_queue(tmp_path: Path) -> None:

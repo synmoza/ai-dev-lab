@@ -63,6 +63,14 @@
 
 Evidence：pytest output、coverage、diff、commit、exit code 與 known gaps。
 
+## Abuse cases
+
+<!-- 於 TB-LAB-008 事後補寫，作為紀錄。 -->
+
+- 壞掉的 JSON store 被當成空 store，接著 add 以空 array 覆蓋原資料 → TAC-04、TAC-05。
+- task title 中的 shell syntax 經 guard 被展開執行 → SAC-07 與 guard 測試。
+- 以 init 覆寫既有 store 清空資料 → TAC-05。
+
 ## Authority
 
 - Agent read/write scope：本 lab 的 task／policy 指定路徑。
