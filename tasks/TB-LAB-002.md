@@ -1,3 +1,25 @@
+---
+{
+  "task_id": "TB-LAB-002",
+  "allowed_paths": [
+    "src/task_board/cli.py",
+    "src/task_board/service.py",
+    "src/task_board/domain.py",
+    "tests/",
+    "evidence/"
+  ],
+  "tac": [
+    {"id": "TAC-01", "kind": "auto"},
+    {"id": "TAC-02", "kind": "auto"},
+    {"id": "TAC-03", "kind": "auto"},
+    {"id": "TAC-04", "kind": "auto"},
+    {"id": "TAC-05", "kind": "auto"},
+    {"id": "TAC-06", "kind": "auto"},
+    {"id": "TAC-07", "kind": "auto"},
+    {"id": "TAC-08", "kind": "auto"}
+  ]
+}
+---
 # Task TB-LAB-002｜新增 delete 指令，刪除指定 task
 
 ## Goal

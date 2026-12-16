@@ -1,3 +1,16 @@
+---
+{
+  "task_id": "TB-LAB-003",
+  "allowed_paths": ["tests/test_scripts.py", "evidence/"],
+  "tac": [
+    {"id": "TAC-01", "kind": "auto"},
+    {"id": "TAC-02", "kind": "auto"},
+    {"id": "TAC-03", "kind": "auto"},
+    {"id": "TAC-04", "kind": "auto"},
+    {"id": "TAC-05", "kind": "auto"}
+  ]
+}
+---
 # Task TB-LAB-003｜讓 evidence collector 測試在 Claude Code sandbox 內也能通過
 
 ## Goal

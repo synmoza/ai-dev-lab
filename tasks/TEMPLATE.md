@@ -1,8 +1,24 @@
+---
+{
+  "task_id": "TB-LAB-NNN",
+  "allowed_paths": ["src/task_board/<file>.py", "tests/<file>.py", "evidence/"],
+  "tac": [
+    {"id": "TAC-01", "kind": "auto"},
+    {"id": "TAC-02", "kind": "auto"}
+  ]
+}
+---
 # Task TB-LAB-NNN｜<一句話說明要交付的行為>
 
 <!--
 使用方式：
 1. 複製成 `tasks/TB-LAB-NNN.md`，NNN 取下一個未使用的編號。
+   檔案開頭 `---` 之間的 JSON 是機器可讀的合約，允許範圍以它為準：
+   - `task_id` 必須與檔名相同。
+   - `allowed_paths` 只寫確切檔案，或以 `/` 結尾的資料夾；不得使用
+     萬用字元、`..`、絕對路徑。下方 Scope 段落要和它一致。
+   - `tac` 列出內文每一條 `- TAC-NN` 驗收項目；`kind` 為 `auto`
+     （測試驗證）或 `manual`（human owner 確認）。
 2. 若需要新的產品行為，先在 `specs/task-board.md` 新增或修改 SAC，
    Spec 變更屬於人工決策，不交給 Agent。
 3. 在 `tasks/queue.yaml` 加一筆 `{"task_id", "contract", "status": "ready",

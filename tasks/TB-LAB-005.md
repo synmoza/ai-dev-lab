@@ -1,3 +1,17 @@
+---
+{
+  "task_id": "TB-LAB-005",
+  "allowed_paths": ["tests/test_artifacts.py", "evidence/"],
+  "tac": [
+    {"id": "TAC-01", "kind": "auto"},
+    {"id": "TAC-02", "kind": "auto"},
+    {"id": "TAC-03", "kind": "auto"},
+    {"id": "TAC-04", "kind": "auto"},
+    {"id": "TAC-05", "kind": "auto"},
+    {"id": "TAC-06", "kind": "auto"}
+  ]
+}
+---
 # Task TB-LAB-005｜README 不再寫死測試數；CI 檢查腳本執行權限
 
 ## Goal
