@@ -144,6 +144,24 @@ def test_maker_writes_are_denied_without_one_ready_task(
     assert "cannot determine the current task" in result.stderr
 
 
+def test_maker_writes_are_denied_when_ready_contract_lacks_abuse_cases(
+    scoped_root: Path,
+) -> None:
+    contract = scoped_root / "tasks" / "TB-LAB-900.md"
+    text = contract.read_text(encoding="utf-8")
+    contract.write_text(text.split("## Abuse cases")[0], encoding="utf-8")
+
+    result = _run_hook(
+        "Edit",
+        {"file_path": str(scoped_root / "src" / "task_board" / "service.py")},
+        root=scoped_root,
+    )
+
+    assert result.returncode == 2
+    assert "cannot determine the current task" in result.stderr
+    assert "Abuse cases" in result.stderr
+
+
 def test_task_scope_check_uses_committed_code_not_working_tree(
     scoped_root: Path,
 ) -> None:
