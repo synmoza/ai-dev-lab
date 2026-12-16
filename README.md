@@ -151,7 +151,10 @@ session 內生效，不保護其他程序。
 
 - `CLAUDE.md` 匯入 `AGENTS.md`，並列出 `/task-new`、`/task-run`、`/check`。
 - `.claude/hooks/authority_guard.py`：PreToolUse hook 讀
-  `policies/agent-authority.yaml`。主對話是 maker，只能寫 `writable_paths`；
+  `policies/agent-authority.yaml`。主對話是 maker，只能寫 `writable_paths`，
+  而且必須在 `tasks/queue.yaml` 唯一一張 `ready` 任務的 `allowed_paths`
+  之內；沒有或有多張 `ready` 任務時完全不能寫。任務範圍的判斷執行已 commit
+  的程式（`git show HEAD:`），maker 改工作區的檔案無法放寬它。
   `checker` subagent 不能寫檔，Bash 只能跑 verifier 與唯讀 Git。
   無法判讀的呼叫一律擋下（fail closed）。
 - `.claude/settings.json`：deny `git add`、`git commit`、push、merge、

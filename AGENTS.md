@@ -45,7 +45,7 @@
 # Authority
 
 - Read: tracked files in this lab.
-- Write: `src/`, `tests/`, and `evidence/` when the task allows them. Verifier-owned ignored caches are disposable exceptions, not durable write authority.
+- Write: `src/`, `tests/`, and `evidence/`, narrowed to the `allowed_paths` in the front matter of the single `ready` task in `tasks/queue.yaml`. Verifier-owned ignored caches are disposable exceptions, not durable write authority.
 - Execute: guarded task-board, fast/full verification, bounded loop, and guarded Git status. Bootstrap and Evidence collection require the named human operator.
 - Network: package installation during explicit bootstrap only.
 - Prohibited: secrets, production resources, deploy, merge, push, deletion, external messages, and arbitrary shell commands.

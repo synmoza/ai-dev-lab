@@ -1,8 +1,14 @@
 """PreToolUse hook that enforces policies/agent-authority.yaml for Claude Code.
 
 The main conversation acts as the maker; the `checker` subagent acts as the
-checker. File tools may only write inside the role's writable paths. The
-checker may only run the read-only commands it is allowed in Bash.
+checker. File tools may only write inside the role's writable paths. A maker
+write must also fall inside the allowed_paths of the single ready task in
+tasks/queue.yaml. The checker may only run the read-only commands it is
+allowed in Bash.
+
+The task-scope check runs the committed (HEAD) copy of task_board's domain,
+contract, and task_scope modules, never the working tree, so a maker cannot
+weaken the check by editing those files.
 
 Exit 0 lets Claude Code's normal permission flow decide. Exit 2 blocks the
 tool call and shows stderr to Claude. Anything the hook cannot evaluate is
@@ -13,9 +19,11 @@ import json
 import os
 import re
 import shlex
+import subprocess
 import sys
+import types
 from pathlib import Path
-from typing import Any, Dict, Optional, Sequence
+from typing import Any, Callable, Dict, Optional, Sequence
 
 FILE_TOOLS = frozenset({"Edit", "Write", "MultiEdit", "NotebookEdit"})
 CHECKER_AGENT = "checker"
@@ -28,6 +36,9 @@ CHECKER_COMMANDS = (
     ("git", "show"),
 )
 SHELL_CONTROL = re.compile(r"[;&|<>`$(){}\n]")
+TRUSTED_PACKAGE = "_committed_task_board"
+TRUSTED_MODULES = ("domain", "contract", "task_scope")
+IMPORT_LINE = re.compile(r"(?m)^(\s*)(from|import) task_board\.")
 
 
 def main(stdin: Optional[str] = None) -> int:
@@ -69,13 +80,41 @@ def _check_file_write(
     except ValueError:
         return _deny(f"{role} may not write outside the lab: {raw_path}")
     writable: Sequence[str] = policy.get("writable_paths", [])
-    if _matches(relative, writable):
-        return 0
-    allowed = ", ".join(writable) or "nothing"
-    return _deny(
-        f"{role} may not write {relative}; writable paths are: {allowed}. "
-        "Spec, task, policy, and config changes belong to the human owner."
-    )
+    if not _matches(relative, writable):
+        allowed = ", ".join(writable) or "nothing"
+        return _deny(
+            f"{role} may not write {relative}; writable paths are: {allowed}. "
+            "Spec, task, policy, and config changes belong to the human owner."
+        )
+    if role == "maker":
+        reason = _committed_check_write(root)(root, relative)
+        if reason is not None:
+            return _deny(
+                f"maker may not write {relative}: {reason}. The human owner "
+                "approves scope changes in the task contract."
+            )
+    return 0
+
+
+def _committed_check_write(root: Path) -> Callable[[Path, str], Optional[str]]:
+    """Load task_scope.check_write from HEAD, not from the working tree."""
+
+    package = types.ModuleType(TRUSTED_PACKAGE)
+    package.__path__ = []
+    sys.modules[TRUSTED_PACKAGE] = package
+    for name in TRUSTED_MODULES:
+        source = subprocess.run(
+            ["git", "-C", str(root), "show", f"HEAD:src/task_board/{name}.py"],
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        source = IMPORT_LINE.sub(rf"\1\2 {TRUSTED_PACKAGE}.", source)
+        module = types.ModuleType(f"{TRUSTED_PACKAGE}.{name}")
+        sys.modules[module.__name__] = module
+        exec(compile(source, f"HEAD:src/task_board/{name}.py", "exec"), vars(module))
+        setattr(package, name, module)
+    return sys.modules[f"{TRUSTED_PACKAGE}.task_scope"].check_write
 
 
 def _matches(relative: str, allowed: Sequence[str]) -> bool:

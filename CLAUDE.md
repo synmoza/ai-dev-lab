@@ -6,8 +6,10 @@ The rules above are enforced in this repository, not only described:
 
 - `.claude/hooks/authority_guard.py` (PreToolUse) reads
   `policies/agent-authority.yaml`. The main conversation is the maker and may
-  write only its `writable_paths`. The `checker` subagent writes nothing and
-  runs only the verifier and read-only Git commands.
+  write only its `writable_paths` that are also in the `allowed_paths` of the
+  single `ready` task in `tasks/queue.yaml`. With no ready task, or more than
+  one, the maker cannot write. The `checker` subagent writes nothing and runs
+  only the verifier and read-only Git commands.
 - `.claude/settings.json` denies `git add`, `git commit`, push, merge,
   network tools, bootstrap, Evidence collection, and loop reset. The human
   owner stages and commits.

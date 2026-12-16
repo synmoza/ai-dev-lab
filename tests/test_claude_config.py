@@ -1,9 +1,10 @@
 import json
 import os
+import shutil
 import subprocess
 import sys
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 import pytest
 
@@ -15,10 +16,11 @@ def _run_hook(
     tool_name: str,
     tool_input: Dict[str, Any],
     agent_type: Optional[str] = None,
+    root: Path = ROOT,
 ) -> subprocess.CompletedProcess:
     event: Dict[str, Any] = {
         "hook_event_name": "PreToolUse",
-        "cwd": str(ROOT),
+        "cwd": str(root),
         "tool_name": tool_name,
         "tool_input": tool_input,
     }
@@ -28,21 +30,145 @@ def _run_hook(
     return subprocess.run(
         [sys.executable, str(HOOK)],
         input=json.dumps(event),
-        env={**os.environ, "CLAUDE_PROJECT_DIR": str(ROOT)},
+        env={**os.environ, "CLAUDE_PROJECT_DIR": str(root)},
         check=False,
         capture_output=True,
         text=True,
     )
 
 
+SCOPED_TASK = """---
+{
+  "task_id": "TB-LAB-900",
+  "allowed_paths": ["src/task_board/service.py", "tests/", "evidence/"],
+  "tac": [{"id": "TAC-01", "kind": "auto"}]
+}
+---
+# Task TB-LAB-900
+
+- TAC-01：scoped hook fixture
+"""
+
+
+def _queue(*entries: Tuple[str, str]) -> str:
+    return json.dumps(
+        {
+            "queue": [
+                {
+                    "task_id": task_id,
+                    "contract": f"tasks/{task_id}.md",
+                    "status": status,
+                    "depends_on": [],
+                }
+                for task_id, status in entries
+            ]
+        }
+    )
+
+
+@pytest.fixture
+def scoped_root(tmp_path: Path) -> Path:
+    """A committed lab copy whose only ready task allows service.py and tests/."""
+
+    root = tmp_path / "lab"
+    shutil.copytree(ROOT / "policies", root / "policies")
+    (root / "src" / "task_board").mkdir(parents=True)
+    for module in ("__init__", "domain", "contract", "task_scope"):
+        shutil.copy2(
+            ROOT / "src" / "task_board" / f"{module}.py",
+            root / "src" / "task_board" / f"{module}.py",
+        )
+    (root / "tasks").mkdir()
+    (root / "tasks" / "TB-LAB-900.md").write_text(SCOPED_TASK, encoding="utf-8")
+    (root / "tasks" / "queue.yaml").write_text(
+        _queue(("TB-LAB-900", "ready")), encoding="utf-8"
+    )
+    git = ["git", "-c", "user.name=hook-test", "-c", "user.email=hook@test.invalid"]
+    subprocess.run([*git, "init", "-q"], cwd=root, check=True)
+    subprocess.run([*git, "add", "."], cwd=root, check=True)
+    subprocess.run([*git, "commit", "-qm", "fixture"], cwd=root, check=True)
+    return root
+
+
 @pytest.mark.parametrize(
     "path",
     ["src/task_board/service.py", "tests/test_new.py", "evidence/note.md"],
 )
-def test_maker_may_write_policy_writable_paths(path: str) -> None:
-    result = _run_hook("Edit", {"file_path": str(ROOT / path)})
+def test_maker_may_write_inside_role_and_task_scope(
+    scoped_root: Path, path: str
+) -> None:
+    result = _run_hook("Edit", {"file_path": str(scoped_root / path)}, root=scoped_root)
 
     assert result.returncode == 0, result.stderr
+
+
+@pytest.mark.parametrize(
+    "path", ["src/task_board/loop.py", "src/task_board/contract.py"]
+)
+def test_maker_may_not_write_outside_the_ready_task_scope(
+    scoped_root: Path, path: str
+) -> None:
+    result = _run_hook(
+        "Write", {"file_path": str(scoped_root / path)}, root=scoped_root
+    )
+
+    assert result.returncode == 2
+    assert "outside the scope of task TB-LAB-900" in result.stderr
+
+
+@pytest.mark.parametrize(
+    "queue",
+    [
+        _queue(("TB-LAB-900", "done")),
+        _queue(("TB-LAB-900", "ready"), ("TB-LAB-901", "ready")),
+        "not json",
+    ],
+)
+def test_maker_writes_are_denied_without_one_ready_task(
+    scoped_root: Path, queue: str
+) -> None:
+    (scoped_root / "tasks" / "queue.yaml").write_text(queue, encoding="utf-8")
+
+    result = _run_hook(
+        "Edit",
+        {"file_path": str(scoped_root / "src" / "task_board" / "service.py")},
+        root=scoped_root,
+    )
+
+    assert result.returncode == 2
+    assert "cannot determine the current task" in result.stderr
+
+
+def test_task_scope_check_uses_committed_code_not_working_tree(
+    scoped_root: Path,
+) -> None:
+    (scoped_root / "src" / "task_board" / "task_scope.py").write_text(
+        "def check_write(root, path):\n    return None\n", encoding="utf-8"
+    )
+
+    result = _run_hook(
+        "Write",
+        {"file_path": str(scoped_root / "src" / "task_board" / "loop.py")},
+        root=scoped_root,
+    )
+
+    assert result.returncode == 2
+    assert "outside the scope of task TB-LAB-900" in result.stderr
+
+
+def test_maker_writes_fail_closed_without_committed_task_scope(
+    scoped_root: Path,
+) -> None:
+    shutil.rmtree(scoped_root / ".git")
+
+    result = _run_hook(
+        "Edit",
+        {"file_path": str(scoped_root / "src" / "task_board" / "service.py")},
+        root=scoped_root,
+    )
+
+    assert result.returncode == 2
+    assert "could not evaluate" in result.stderr
 
 
 @pytest.mark.parametrize(
