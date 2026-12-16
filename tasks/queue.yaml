@@ -33,8 +33,14 @@
     {
       "task_id": "TB-LAB-006",
       "contract": "tasks/TB-LAB-006.md",
-      "status": "ready",
+      "status": "done",
       "depends_on": []
+    },
+    {
+      "task_id": "TB-LAB-007",
+      "contract": "tasks/TB-LAB-007.md",
+      "status": "ready",
+      "depends_on": ["TB-LAB-006"]
     }
   ]
 }
