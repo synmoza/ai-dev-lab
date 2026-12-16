@@ -40,7 +40,9 @@
 - Task board: `scripts/guard-command.sh task-board ...`
 - Evidence: `scripts/collect-evidence.sh {fast|full}`
 - Bounded loop: `scripts/bounded-loop.sh {step TB-LAB-NNN|run|status|reset}`
-- New task: copy `tasks/TEMPLATE.md`; only the human owner approves it.
+- New task: copy `tasks/TEMPLATE.md`, fill the required `## Abuse cases`
+  section, and review it with `/review-contract` before the human owner
+  approves it.
 
 # Authority
 

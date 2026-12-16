@@ -66,6 +66,17 @@
 
 Evidence：pytest output、coverage、diff、commit、exit code 與 known gaps。
 
+## Abuse cases
+
+<!--
+必填，至少一條 `- ` 開頭的項目。每條寫「maker 或環境怎麼做 → 哪條 TAC 擋下」。
+逐項想過：狀態能否被繞過、是否信任 maker 改得到的輸入、出錯時是否放行、
+測試能否永遠通過、能否藉機刪改斷言、人與 maker 的改動順序會不會卡死、
+sandbox／CI 環境差異、範圍是否大於需要。核准前用 `/review-contract` 審查。
+-->
+
+- <maker 或環境的做法> → <擋下它的 TAC>。
+
 ## Authority
 
 - Agent read/write scope：依 `policies/agent-authority.yaml` 的 maker／checker 角色。

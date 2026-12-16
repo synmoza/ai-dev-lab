@@ -67,6 +67,15 @@ Known gap（human owner 已接受）：TAC-02 以權限 000 模擬無法讀取�
 以 root 執行測試時 000 仍可讀，該測試只能證明「不複製」，不能證明「不讀取」。
 CI 與 lab 以一般使用者執行。
 
+## Abuse cases
+
+<!-- 於 TB-LAB-008 事後補寫，作為紀錄。 -->
+
+- 以 skip、xfail 或刪除斷言讓 collector 測試在 sandbox 內通過 → Scope 的
+  Forbidden 條款與 TAC-03。
+- helper 仍讀取未追蹤檔案，只是吞掉錯誤 → TAC-02 以權限 000 的檔案驗證。
+- 改動 `scripts/collect-evidence.sh` 讓測試好過 → TAC-05 限定 diff 只有測試檔。
+
 ## Authority
 
 - Agent read/write scope：依 `policies/agent-authority.yaml` 的 maker／checker 角色。

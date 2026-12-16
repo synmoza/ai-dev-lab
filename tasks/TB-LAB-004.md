@@ -90,6 +90,14 @@ Evidence：pytest output、coverage、diff、commit、exit code、checker decisi
 Known gap（human owner 已接受）：`.ai-loop/loop-contract.yaml` 的
 `allowed_tasks` 仍為 `["TB-LAB-001"]`，loop 不讀這個欄位；之後另行決定刪除或啟用。
 
+## Abuse cases
+
+<!-- 於 TB-LAB-008 事後補寫，作為紀錄。原合約沒有本節，換任務繞過 escalate 是審查時才發現。 -->
+
+- 先 step 另一個既有任務 ID，再換回原任務，把 `escalated` 洗成 `done` → TAC-09。
+- 對同一任務重跑 step，讓 `escalated` 或 `blocked` 自動重新開始 → TAC-03。
+- 以不合法或不存在的任務 ID 改寫狀態檔 → TAC-06。
+
 ## Authority
 
 - Agent read/write scope：依 `policies/agent-authority.yaml` 的 maker／checker 角色。

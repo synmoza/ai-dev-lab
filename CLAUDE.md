@@ -22,7 +22,10 @@ needed and why; the human owner decides.
 
 # Workflow skills
 
-- `/task-new "<goal>"`: draft a task contract for the human to approve.
+- `/task-new "<goal>"`: draft a task contract for the human to approve; the
+  draft is reviewed by the `contract-reviewer` subagent.
+- `/review-contract TB-LAB-NNN`: read-only adversarial review of a contract.
+  Its verdict is advice; the human owner decides.
 - `/task-run TB-LAB-NNN [checker-base]`: maker flow with
   `scripts/bounded-loop.sh step TB-LAB-NNN`.
 - `/check TB-LAB-NNN [base]`: read-only checker validation.

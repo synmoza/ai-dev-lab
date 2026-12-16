@@ -1,3 +1,4 @@
+import importlib.util
 import json
 import os
 import shutil
@@ -47,6 +48,10 @@ SCOPED_TASK = """---
 # Task TB-LAB-900
 
 - TAC-01：scoped hook fixture
+
+## Abuse cases
+
+- Writing outside allowed_paths must be refused.
 """
 
 
@@ -283,6 +288,79 @@ def test_settings_enforce_sandbox_and_deny_side_effects() -> None:
     hook = settings["hooks"]["PreToolUse"][0]
     assert hook["matcher"] == "Edit|Write|MultiEdit|NotebookEdit|Bash"
     assert "authority_guard.py" in hook["hooks"][0]["command"]
+
+
+def _hook_module() -> Any:
+    spec = importlib.util.spec_from_file_location("authority_guard", HOOK)
+    assert spec is not None and spec.loader is not None
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
+
+
+@pytest.mark.parametrize(
+    ("line", "expected"),
+    [
+        (
+            "from task_board.domain import TaskBoardError",
+            "from _committed_task_board.domain import TaskBoardError",
+        ),
+        (
+            "from task_board import domain",
+            "from _committed_task_board import domain",
+        ),
+        ("import task_board.contract", "import _committed_task_board.contract"),
+        ("    import task_board", "    import _committed_task_board"),
+        ("import task_board_extra", "import task_board_extra"),
+    ],
+)
+def test_hook_rewrites_every_task_board_import_form(line: str, expected: str) -> None:
+    hook = _hook_module()
+
+    rewritten = hook.IMPORT_LINE.sub(rf"\1\2 {hook.TRUSTED_PACKAGE}", line)
+
+    assert rewritten == expected
+
+
+def test_hook_runs_isolated_from_python_environment() -> None:
+    settings = json.loads(
+        (ROOT / ".claude" / "settings.json").read_text(encoding="utf-8")
+    )
+
+    assert settings["hooks"]["PreToolUse"][0]["hooks"][0]["command"].startswith(
+        "python3 -I "
+    )
+
+
+def test_contract_reviewer_can_only_read() -> None:
+    agent = (ROOT / ".claude" / "agents" / "contract-reviewer.md").read_text(
+        encoding="utf-8"
+    )
+    frontmatter = agent.split("---")[1]
+
+    assert "name: contract-reviewer" in frontmatter
+    assert "tools: Read, Grep, Glob\n" in frontmatter
+    assert "disallowedTools: Write, Edit, MultiEdit, NotebookEdit, Bash" in frontmatter
+
+
+@pytest.mark.parametrize("tool", ["Write", "Edit"])
+def test_hook_treats_contract_reviewer_as_read_only(tool: str) -> None:
+    result = _run_hook(
+        tool,
+        {"file_path": str(ROOT / "evidence" / "review.md")},
+        agent_type="contract-reviewer",
+    )
+
+    assert result.returncode == 2
+    assert "checker may not write" in result.stderr
+
+
+def test_hook_limits_contract_reviewer_bash() -> None:
+    result = _run_hook(
+        "Bash", {"command": "touch src/x.py"}, agent_type="contract-reviewer"
+    )
+
+    assert result.returncode == 2
 
 
 def test_checker_agent_has_no_write_tools() -> None:
