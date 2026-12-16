@@ -17,6 +17,12 @@ TAC_KINDS = frozenset({"auto", "manual"})
 TAC_ID_PATTERN = re.compile(r"TAC-[0-9]{2}")
 BODY_TAC_PATTERN = re.compile(r"- (TAC-[0-9]{2})(?:：|（)")
 WILDCARDS = frozenset("*?[")
+ABUSE_HEADING = "## Abuse cases"
+SECTION_PREFIX = "## "
+ITEM_PREFIX = "- "
+COMMENT_START = "<!--"
+COMMENT_END = "-->"
+ABUSE_PLACEHOLDER = "- <maker 或環境的做法> → <擋下它的 TAC>"
 
 
 class ContractError(TaskBoardError):
@@ -149,6 +155,53 @@ def _check_body(tac: Tuple[Acceptance, ...], body: Sequence[str]) -> None:
         raise ContractError(f"front matter TAC not in body: {', '.join(missing)}")
 
 
+def _strip_comments(text: str) -> str:
+    parts: List[str] = []
+    position = 0
+    while True:
+        start = text.find(COMMENT_START, position)
+        if start < 0:
+            parts.append(text[position:])
+            return "".join(parts)
+        end = text.find(COMMENT_END, start + len(COMMENT_START))
+        if end < 0:
+            raise ContractError("body has an HTML comment that is never closed")
+        parts.append(text[position:start])
+        position = end + len(COMMENT_END)
+
+
+def _is_abuse_item(line: str) -> bool:
+    return line.startswith(ITEM_PREFIX) and bool(line[len(ITEM_PREFIX) :].strip())
+
+
+def _is_placeholder(line: str) -> bool:
+    text = line.rstrip()
+    if text.endswith("。"):
+        text = text[: -len("。")]
+    return text == ABUSE_PLACEHOLDER
+
+
+def _check_abuse_cases(body: Sequence[str]) -> None:
+    lines = _strip_comments("\n".join(body)).splitlines()
+    starts = [index for index, line in enumerate(lines) if line == ABUSE_HEADING]
+    if not starts:
+        raise ContractError(f"body is missing {ABUSE_HEADING} section")
+    if len(starts) > 1:
+        raise ContractError(f"body has more than one {ABUSE_HEADING} section")
+    section: List[str] = []
+    for line in lines[starts[0] + 1 :]:
+        if line.startswith(SECTION_PREFIX):
+            break
+        section.append(line)
+    items = [line for line in section if _is_abuse_item(line)]
+    if not items:
+        raise ContractError(f"{ABUSE_HEADING} has no items")
+    if all(_is_placeholder(line) for line in items):
+        raise ContractError(
+            f"{ABUSE_HEADING} has no items other than the TEMPLATE placeholder"
+        )
+
+
 def parse_contract(text: str, expected_task_id: str) -> Contract:
     """Parse and check a contract whose file name gives ``expected_task_id``."""
 
@@ -160,6 +213,7 @@ def parse_contract(text: str, expected_task_id: str) -> Contract:
         tac=_check_tac(data["tac"]),
     )
     _check_body(contract.tac, body)
+    _check_abuse_cases(body)
     return contract
 
 
